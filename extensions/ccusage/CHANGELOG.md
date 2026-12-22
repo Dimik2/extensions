@@ -1,5 +1,11 @@
 # Claude Usage (ccusage) Changelog
 
+## [Show failed refreshes in Usage Limits (Compact)] - {PR_MERGE_DATE}
+
+### Fixed
+
+- Usage Limits (Compact) no longer shows old numbers as current when a refresh fails, for example after the Claude Code sign-in expires. The rows turn grey and the title row says "Sign in again" or "Not updated", with the error and the time of the last update in its tooltip.
+
 ## [Add Usage Limits (Compact) widget] - 2026-12-21
 
 ### Added

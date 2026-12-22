@@ -37,6 +37,10 @@ export default function UsageLimitsCompact() {
   const rows = getLimitRows(data);
   // Shown only while extra usage is on, as the last row in place of the title row
   const extra = data?.extra_usage?.is_enabled ? data.extra_usage : undefined;
+  // The last refresh failed, so the rows are older numbers: grey them out and say why on the title row,
+  // rather than show them as if they were current (an expired Claude Code sign-in keeps old values up)
+  const refreshFailed = error !== null && rows.length > 0;
+  const needsSignIn = refreshFailed && /\b(401|403)\b/.test(error.message);
 
   const emptyState = isRateLimited
     ? { title: "Rate limited by Anthropic", subtitle: "Usage limits will load after the backoff" }
@@ -67,17 +71,30 @@ export default function UsageLimitsCompact() {
 
   return (
     <Widget.List isLoading={isLoading} layout="rows" actions={actions}>
-      {rows.length > 0 && !extra && (
+      {rows.length > 0 && (!extra || refreshFailed) && (
         <Widget.List.Item
           id="header"
           title="Claude Usage"
           icon={{ source: "claude-mark.svg", tintColor: Color.PrimaryText }}
+          accessories={
+            refreshFailed
+              ? [
+                  {
+                    icon: { source: Icon.Warning, tintColor: Color.Yellow },
+                    text: { value: needsSignIn ? "Sign in again" : "Not updated", color: Color.Yellow },
+                    tooltip: [error?.message, lastFetched && `Updated ${formatRelativeTime(lastFetched)}`]
+                      .filter(Boolean)
+                      .join(" · "),
+                  },
+                ]
+              : undefined
+          }
           actions={actions}
         />
       )}
       {rows.map((row) => {
         const percent = remaining ? 100 - row.utilization : row.utilization;
-        const color = warningColor(row.utilization);
+        const color = refreshFailed ? Color.SecondaryText : warningColor(row.utilization);
         const reset = row.resets_at ? formatTimeRemainingFixed(row.resets_at) : undefined;
         const tooltip = [
           row.resets_at && `Resets in ${formatTimeRemaining(row.resets_at)}`,
@@ -99,7 +116,9 @@ export default function UsageLimitsCompact() {
           />
         );
       })}
-      {rows.length > 0 && extra && <ExtraUsageItem extra={extra} remaining={remaining} actions={actions} />}
+      {rows.length > 0 && extra && !refreshFailed && (
+        <ExtraUsageItem extra={extra} remaining={remaining} actions={actions} />
+      )}
       <Widget.EmptyState {...emptyState} />
     </Widget.List>
   );
